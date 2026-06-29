@@ -7,13 +7,15 @@ const Login = () => {
 
 
   const {loading , handleLogin} = useAuth()
+  const navigate = useNavigate()
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
 
   const handlesubmit= async (e)=>{
     e.preventDefault()
-    handleLogin({email,password})
+    await handleLogin({email,password})
+    navigate('/');
   }
 
   if(loading ) {
