@@ -8,7 +8,7 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(cors({
   origin:"http://localhost:5173",
-  Credentials:true
+  credentials:true
 }))
 
 const authRouter=require("./routes/auth.routes")

@@ -24,7 +24,7 @@ async function authUser(req,res,next){
   }
 
   catch(err){
-    return rees.status(401).json({
+    return res.status(401).json({
       message:"Invalid Token"
     })
   }
