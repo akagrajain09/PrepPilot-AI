@@ -4,172 +4,254 @@ const { zodToJsonSchema } = require("zod-to-json-schema");
 const puppeteer = require("puppeteer");
 
 const ai = new GoogleGenAI({
-  apiKey: process.env.GOOGLE_GENAI_API_KEY,
+    apiKey: process.env.GOOGLE_GENAI_API_KEY
 });
 
 const interviewReportSchema = z.object({
-  matchScore: z
-    .number()
-    .describe(
-      "A score between 0 and 100 indicating how well the candidate's profile matches the job describe",
+    title: z.string(),
+
+    matchScore: z.number(),
+
+    technicalQuestions: z.array(
+        z.object({
+            question: z.string(),
+            intention: z.string(),
+            answer: z.string()
+        })
     ),
-  technicalQuestions: z
-    .array(
-      z.object({
-        question: z
-          .string()
-          .describe("The technical question can be asked in the interview"),
-        intention: z
-          .string()
-          .describe("The intention of interviewer behind asking this question"),
-        answer: z
-          .string()
-          .describe(
-            "How to answer this question, what points to cover, what approach to take etc.",
-          ),
-      }),
+
+    behavioralQuestions: z.array(
+        z.object({
+            question: z.string(),
+            intention: z.string(),
+            answer: z.string()
+        })
+    ),
+
+    skillGaps: z.array(
+        z.object({
+            skill: z.string(),
+            severity: z.enum(["low", "medium", "high"])
+        })
+    ),
+
+    preparationPlan: z.array(
+        z.object({
+            day: z.number(),
+            focus: z.string(),
+            tasks: z.array(z.string())
+        })
     )
-    .describe(
-      "Technical questions that can be asked in the interview along with their intention and how to answer them",
-    ),
-  behavioralQuestions: z
-    .array(
-      z.object({
-        question: z
-          .string()
-          .describe("The technical question can be asked in the interview"),
-        intention: z
-          .string()
-          .describe("The intention of interviewer behind asking this question"),
-        answer: z
-          .string()
-          .describe(
-            "How to answer this question, what points to cover, what approach to take etc.",
-          ),
-      }),
-    )
-    .describe(
-      "Behavioral questions that can be asked in the interview along with their intention and how to answer them",
-    ),
-  skillGaps: z
-    .array(
-      z.object({
-        skill: z.string().describe("The skill which the candidate is lacking"),
-        severity: z
-          .enum(["low", "medium", "high"])
-          .describe(
-            "The severity of this skill gap, i.e. how important is this skill for the job and how much it can impact the candidate's chances",
-          ),
-      }),
-    )
-    .describe(
-      "List of skill gaps in the candidate's profile along with their severity",
-    ),
-  preparationPlan: z
-    .array(
-      z.object({
-        day: z
-          .number()
-          .describe("The day number in the preparation plan, starting from 1"),
-        focus: z
-          .string()
-          .describe(
-            "The main focus of this day in the preparation plan, e.g. data structures, system design, mock interviews etc.",
-          ),
-        tasks: z
-          .array(z.string())
-          .describe(
-            "List of tasks to be done on this day to follow the preparation plan, e.g. read a specific book or article, solve a set of problems, watch a video etc.",
-          ),
-      }),
-    )
-    .describe(
-      "A day-wise preparation plan for the candidate to follow in order to prepare for the interview effectively",
-    ),
-  title: z
-    .string()
-    .describe(
-      "The title of the job for which the interview report is generated",
-    ),
 });
 
+async function retry(fn, retries = 3) {
+    for (let i = 0; i < retries; i++) {
+        try {
+            return await fn();
+        } catch (err) {
+            if (err.status !== 503 || i === retries - 1) {
+                throw err;
+            }
+
+            console.log(`Retry ${i + 1}/${retries}`);
+
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+    }
+}
+
 async function generateInterviewReport({
-  resume,
-  selfDescription,
-  jobDescription,
+    resume,
+    selfDescription,
+    jobDescription
 }) {
-  const prompt = `Generate an interview report for a candidate with the following details:
-                        Resume: ${resume}
-                        Self Description: ${selfDescription}
-                        Job Description: ${jobDescription}
+
+    const prompt = `
+You are an expert software engineering interviewer.
+
+Candidate Resume:
+${resume || "Not Provided"}
+
+Candidate Self Description:
+${selfDescription || "Not Provided"}
+
+Target Job Description:
+${jobDescription}
+
+Analyze the candidate and return ONLY VALID JSON.
+
+The JSON MUST be EXACTLY in this format:
+
+{
+  "title": "Backend Developer",
+  "matchScore": 90,
+  "technicalQuestions": [
+    {
+      "question": "Question here",
+      "intention": "Why interviewer is asking this",
+      "answer": "Ideal answer in 2-3 sentences"
+    }
+  ],
+  "behavioralQuestions": [
+    {
+      "question": "Question here",
+      "intention": "Why interviewer is asking this",
+      "answer": "Ideal answer in 2-3 sentences"
+    }
+  ],
+  "skillGaps": [
+    {
+      "skill": "Docker",
+      "severity": "medium"
+    }
+  ],
+  "preparationPlan": [
+    {
+      "day": 1,
+      "focus": "Node.js Fundamentals",
+      "tasks": [
+        "Revise Event Loop",
+        "Solve 5 Node.js interview questions"
+      ]
+    }
+  ]
+}
+
+Rules:
+
+1. Extract title from the first line of the Job Description.
+2. If title is missing use "Software Developer".
+3. matchScore should be between 0 and 100.
+4. Generate exactly 5 technicalQuestions.
+5. Generate exactly 3 behavioralQuestions.
+6. Generate maximum 4 skillGaps.
+7. Generate exactly 5 preparationPlan days.
+8. severity can ONLY be:
+   - low
+   - medium
+   - high
+9. Use camelCase exactly.
+10. Do NOT use snake_case.
+11. Do NOT add markdown.
+12. Do NOT wrap JSON inside \`\`\`.
+13. Return ONLY JSON.
 `;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: zodToJsonSchema(interviewReportSchema),
-    },
-  });
+    const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: prompt,
+        config: {
+            temperature: 0.2,
+            responseMimeType: "application/json"
+        }
+    });
 
-  return JSON.parse(response.text);
+    let text = response.text.trim();
+
+    if (text.startsWith("```json")) {
+        text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+    }
+
+    return JSON.parse(text);
 }
 
 async function generatePdfFromHtml(htmlContent) {
-  const browser = await puppeteer.launch();
-  const page = await browser.newPage();
-  await page.setContent(htmlContent, { waitUntil: "networkidle0" });
+    const browser = await puppeteer.launch();
 
-  const pdfBuffer = await page.pdf({
-    format: "A4",
-    margin: {
-      top: "20mm",
-      bottom: "20mm",
-      left: "15mm",
-      right: "15mm",
-    },
-  });
+    const page = await browser.newPage();
 
-  await browser.close();
+    await page.setContent(htmlContent, {
+        waitUntil: "networkidle0"
+    });
 
-  return pdfBuffer;
+    const pdfBuffer = await page.pdf({
+        format: "A4",
+        margin: {
+            top: "20mm",
+            bottom: "20mm",
+            left: "15mm",
+            right: "15mm"
+        }
+    });
+
+    await browser.close();
+
+    return pdfBuffer;
 }
 
-async function generateResumePdf({ resume, selfDescription, jobDescription }) {
-  const resumePdfSchema = z.object({
-    html: z
-      .string()
-      .describe(
-        "The HTML content of the resume which can be converted to PDF using any library like puppeteer",
-      ),
-  });
+async function generateResumePdf({
+    resume,
+    selfDescription,
+    jobDescription
+}) {
 
-  const prompt = `Generate resume for a candidate with the following details:
-                        Resume: ${resume}
-                        Self Description: ${selfDescription}
-                        Job Description: ${jobDescription}
-                        the response should be a JSON object with a single field "html" which contains the HTML content of the resume which can be converted to PDF using any library like puppeteer.
-                        The resume should be tailored for the given job description and should highlight the candidate's strengths and relevant experience. The HTML content should be well-formatted and structured, making it easy to read and visually appealing.
-                        The content of resume should be not sound like it's generated by AI and should be as close as possible to a real human-written resume.
-                        you can highlight the content using some colors or different font styles but the overall design should be simple and professional.
-                        The content should be ATS friendly, i.e. it should be easily parsable by ATS systems without losing important information.
-                        The resume should not be so lengthy, it should ideally be 1-2 pages long when converted to PDF. Focus on quality rather than quantity and make sure to include all the relevant information that can increase the candidate's chances of getting an interview call for the given job description.`;
+    const prompt = `
+You are an expert ATS Resume Writer.
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: zodToJsonSchema(resumePdfSchema),
-    },
-  });
+Candidate Resume:
+${resume || "Not Provided"}
 
-  const jsonContent = JSON.parse(response.text);
+Candidate Self Description:
+${selfDescription || "Not Provided"}
 
-  const pdfBuffer = await generatePdfFromHtml(jsonContent.html);
+Target Job Description:
+${jobDescription}
 
-  return pdfBuffer;
+Generate a professional ATS-friendly resume.
+
+Return ONLY valid JSON.
+
+The JSON format MUST be:
+
+{
+  "html":"<html>Complete HTML Resume</html>"
 }
 
-module.exports = { generateInterviewReport, generateResumePdf };
+Rules:
+
+- Return ONLY one key named "html".
+- The value should contain COMPLETE HTML.
+- Include CSS inside the HTML.
+- Make it look modern and professional.
+- Use sections:
+  - Name
+  - Summary
+  - Skills
+  - Experience
+  - Projects
+  - Education
+- Optimize the resume according to the Job Description.
+- ATS Friendly.
+- Do NOT return markdown.
+- Do NOT return explanations.
+- Do NOT return anything except JSON.
+`;
+
+    const response = await retry(() =>
+        ai.models.generateContent({
+            model: "gemini-2.5-flash",
+            contents: prompt,
+            config: {
+                temperature: 0.3,
+                responseMimeType: "application/json"
+            }
+        })
+    );
+
+    console.log("========= RESUME RAW =========");
+    console.log(response.text);
+
+    const json = JSON.parse(response.text);
+
+    console.log("========= RESUME JSON =========");
+    console.log(json);
+
+    console.log(json.html);
+
+    return await generatePdfFromHtml(json.html);
+}
+
+module.exports = {
+    generateInterviewReport,
+    generateResumePdf
+};
