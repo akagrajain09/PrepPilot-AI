@@ -30,8 +30,8 @@ export const generateInterviewReport = async ({ jobDescription, selfDescription,
 /**
  * @description Service to get interview report by interviewId.
  */
-export const getInterviewReportById = async (interviewId) => {
-    const response = await api.get(`/api/interview/report/${interviewId}`)
+export const getInterviewReportById = async (interviewId, signal) => {
+    const response = await api.get(`/api/interview/report/${interviewId}`, { signal })
 
     return response.data
 }
@@ -40,8 +40,8 @@ export const getInterviewReportById = async (interviewId) => {
 /**
  * @description Service to get all interview reports of logged in user.
  */
-export const getAllInterviewReports = async () => {
-    const response = await api.get("/api/interview/")
+export const getAllInterviewReports = async (signal) => {
+    const response = await api.get("/api/interview/", { signal })
 
     return response.data
 }

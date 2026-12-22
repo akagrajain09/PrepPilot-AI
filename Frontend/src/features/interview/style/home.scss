@@ -311,7 +311,12 @@ $font-stack:     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Robot
     transition: opacity 0.2s, transform 0.1s;
     font-family: $font-stack;
 
-    &:hover {
+    &:disabled {
+        cursor: wait;
+        opacity: 0.65;
+    }
+
+    &:hover:not(:disabled) {
         opacity: 0.9;
     }
 

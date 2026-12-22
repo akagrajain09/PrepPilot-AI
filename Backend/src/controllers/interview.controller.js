@@ -1,5 +1,3 @@
-const pdfParse = require("pdf-parse")
-const { generateInterviewReport, generateResumePdf } = require("../services/ai.service")
 const interviewReportModel = require("../models/interviewReport.model")
 
 
@@ -15,6 +13,7 @@ async function generateInterViewReportController(req, res) {
         let resumeText = "";
 
         if (req.file) {
+            const pdfParse = require("pdf-parse")
             const resumeContent = await (
                 new pdfParse.PDFParse(Uint8Array.from(req.file.buffer))
             ).getText();
@@ -22,6 +21,7 @@ async function generateInterViewReportController(req, res) {
             resumeText = resumeContent.text;
         }
 
+        const { generateInterviewReport } = require("../services/ai.service")
         const interViewReportByAi = await generateInterviewReport({
             resume: resumeText,
             selfDescription,
@@ -76,7 +76,10 @@ async function getInterviewReportByIdController(req, res) {
  * @description Controller to get all interview reports of logged in user.
  */
 async function getAllInterviewReportsController(req, res) {
-    const interviewReports = await interviewReportModel.find({ user: req.user.id }).sort({ createdAt: -1 }).select("-resume -selfDescription -jobDescription -__v -technicalQuestions -behavioralQuestions -skillGaps -preparationPlan")
+    const interviewReports = await interviewReportModel.find({ user: req.user.id })
+        .sort({ createdAt: -1 })
+        .select("title matchScore createdAt updatedAt user")
+        .lean()
 
     res.status(200).json({
         message: "Interview reports fetched successfully.",
@@ -101,6 +104,7 @@ async function generateResumePdfController(req, res) {
 
     const { resume, jobDescription, selfDescription } = interviewReport
 
+    const { generateResumePdf } = require("../services/ai.service")
     const pdfBuffer = await generateResumePdf({ resume, jobDescription, selfDescription })
 
     res.set({

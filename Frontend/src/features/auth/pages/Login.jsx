@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import "../auth.form.scss"
 import { useNavigate,Link} from 'react-router'
 import {useAuth} from '../hooks/useAuth'
@@ -6,7 +6,7 @@ import {useAuth} from '../hooks/useAuth'
 const Login = () => {
 
 
-  const {loading , handleLogin} = useAuth()
+  const {loading, error, handleLogin} = useAuth()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState("")
@@ -14,12 +14,7 @@ const Login = () => {
 
   const handlesubmit= async (e)=>{
     e.preventDefault()
-    await handleLogin({email,password})
-    navigate('/');
-  }
-
-  if(loading ) {
-    return (<main><h1>Loading.......</h1></main>)
+    if (await handleLogin({email,password})) navigate('/', {replace: true})
   }
 
 
@@ -39,7 +34,8 @@ const Login = () => {
             <input onChange={(e)=>{setPassword(e.target.value)}} type="password" id="password" name='password' placeholder ='Enter password'/>
           </div>
 
-          <button className='button primary-button'>Login</button>
+          {error && <p role="alert">{error}</p>}
+          <button disabled={loading} className='button primary-button'>{loading ? 'Signing in…' : 'Login'}</button>
 
         </form>
 

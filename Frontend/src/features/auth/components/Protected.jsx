@@ -1,19 +1,35 @@
-import {useAuth} from "../hooks/useAuth"
-import {Navigate} from "react-router"
-import React from 'react'
+import { useContext, useEffect, useState } from "react"
+import { Navigate } from "react-router"
+import { AuthContext, hasRecentSession, rememberSession } from "../hooks/useAuth"
+import { getMe } from "../services/auth.api"
+import Login from "../pages/Login"
 
-const Protected =({children})=>{
-  const {loading, user}=useAuth()
+export default function Protected({ children, home = false }) {
+    const { user, setUser } = useContext(AuthContext)
+    const [recentSession] = useState(hasRecentSession)
 
-  if(loading){
-    return (<main><h1>Loading.....</h1></main>)
-  }
+    useEffect(() => {
+        if (user !== undefined) return
 
-  if(!user){
-    return <Navigate to={'/login'}/>
-  }
+        let active = true
+        getMe().then(currentUser => {
+            if (!active) return
+            rememberSession(currentUser)
+            setUser(currentUser)
+        }).catch(error => {
+            if (!active) return
+            if (error.response?.status === 401) rememberSession(null)
+            setUser(null)
+        })
 
-  return children
+        return () => { active = false }
+    }, [user, setUser])
+
+    if (user) return children
+    if (home) {
+        // Keep the same form mounted across the check, including typed login details.
+        return user === undefined && recentSession ? children : <Login />
+    }
+    if (user === undefined) return <main role="status">Checking your session…</main>
+    return <Navigate to="/login" replace />
 }
-
-export default Protected

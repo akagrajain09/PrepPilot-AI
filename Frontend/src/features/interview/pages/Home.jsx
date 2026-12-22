@@ -1,11 +1,16 @@
-import React, { useState, useRef } from 'react'
+import { useState, useRef } from 'react'
 import "../style/home.scss"
-import { useInterview } from '../hooks/useInterview.js'
+import { useRecentReports } from '../hooks/useInterview.js'
+import { generateInterviewReport } from '../services/interview.api.js'
+import { useAuth } from '../../auth/hooks/useAuth.js'
 import { useNavigate } from 'react-router'
 
 const Home = () => {
 
-    const { loading, generateReport,reports } = useInterview()
+    const { user } = useAuth()
+    const history = useRecentReports(user)
+    const [generating, setGenerating] = useState(false)
+    const [error, setError] = useState("")
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
     const resumeInputRef = useRef()
@@ -13,17 +18,18 @@ const Home = () => {
     const navigate = useNavigate()
 
     const handleGenerateReport = async () => {
-        const resumeFile = resumeInputRef.current.files[ 0 ]
-        const data = await generateReport({ jobDescription, selfDescription, resumeFile })
-        navigate(`/interview/${data._id}`)
-    }
-
-    if (loading) {
-        return (
-            <main className='loading-screen'>
-                <h1>Loading your interview plan...</h1>
-            </main>
-        )
+        if (!user || generating) return
+        setGenerating(true)
+        setError("")
+        try {
+            const resumeFile = resumeInputRef.current.files[0]
+            const { interviewReport } = await generateInterviewReport({ jobDescription, selfDescription, resumeFile })
+            navigate(`/interview/${interviewReport._id}`)
+        } catch {
+            setError("Could not generate your plan. Please try again.")
+        } finally {
+            setGenerating(false)
+        }
     }
 
     return (
@@ -54,7 +60,7 @@ const Home = () => {
                             placeholder={`Paste the full job description here...\ne.g. 'Senior Frontend Engineer at Google requires proficiency in React, TypeScript, and large-scale system design...'`}
                             maxLength={5000}
                         />
-                        <div className='char-counter'>0 / 5000 chars</div>
+                        <div className='char-counter'>{jobDescription.length} / 5000 chars</div>
                     </div>
 
                     {/* Vertical Divider */}
@@ -112,22 +118,27 @@ const Home = () => {
 
                 {/* Card Footer */}
                 <div className='interview-card__footer'>
-                    <span className='footer-info'>AI-Powered Strategy Generation &bull; Approx 30s</span>
+                    <span className='footer-info' role="status">
+                        {error || (!user ? 'Checking your session…' : 'AI-Powered Strategy Generation • Approx 30s')}
+                    </span>
                     <button
+                        disabled={!user || generating}
                         onClick={handleGenerateReport}
                         className='generate-btn'>
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" /></svg>
-                        Generate My Interview Strategy
+                        {generating ? 'Generating your plan…' : 'Generate My Interview Strategy'}
                     </button>
                 </div>
             </div>
 
             {/* Recent Reports List */}
-            {reports.length > 0 && (
+            {user && !history && <p role="status">Loading recent plans…</p>}
+            {history?.error && <p role="alert">Could not load recent plans.</p>}
+            {history?.reports?.length > 0 && (
                 <section className='recent-reports'>
                     <h2>My Recent Interview Plans</h2>
                     <ul className='reports-list'>
-                        {reports.map(report => (
+                        {history.reports.map(report => (
                             <li key={report._id} className='report-item' onClick={() => navigate(`/interview/${report._id}`)}>
                                 <h3>{report.title || 'Untitled Position'}</h3>
                                 <p className='report-meta'>Generated on {new Date(report.createdAt).toLocaleDateString()}</p>

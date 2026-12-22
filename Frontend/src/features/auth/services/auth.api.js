@@ -1,71 +1,32 @@
-import axios from "axios";
+import axios from "axios"
 
-
-// agar axios.create use nhi kar rha to aisa karna ha 
-// export async function register({username, email,password}){
-//   try{
-//     const response=await axios.post('http://localhost:3000/api/auth/register',{
-//       username,email,password
-//     },{
-//       withCredentials:true
-//     })
-//     return response.data
-//   } catch(err){
-//     console.log(err);
-//   }
-// }
-
-const api=axios.create({
-  baseURL:"https://preppilot-ai-6hwr.onrender.com",
-  withCredentials:true
+const api = axios.create({
+    baseURL: "https://preppilot-ai-6hwr.onrender.com",
+    withCredentials: true,
+    timeout: 60000,
 })
 
-
-export async function register({username, email,password}){
-  try{
-    const response=await api.post('/api/auth/register',{
-      username,email,password
-    })
-
+export async function register({ username, email, password }) {
+    const response = await api.post("/api/auth/register", { username, email, password })
     return response.data
-
-  } catch(err){
-
-    console.log(err);
-
-  }
 }
 
-
-export async function login({email,password}){
-  try{
-    const response = await api.post("/api/auth/login",{
-      email,password
-    })
-
+export async function login({ email, password }) {
+    const response = await api.post("/api/auth/login", { email, password })
     return response.data
-
-  } catch(err){
-    console.log(err)
-  }
 }
 
-export async function logout(){
-  try{
-    const response =await api.get("/api/auth/logout")
+export async function logout() {
+    const response = await api.get("/api/auth/logout")
     return response.data
-  } catch(err){
-    console.log(err)
-  }
 }
 
+let pendingSession
 
-export async function getMe(){
-  try{
-    const response =await api.get("/api/auth/get-me")
-    return response.data
-  } catch(err){
-    console.log(err)
-  }
+export function getMe() {
+    // Share concurrent checks, including React Strict Mode's second mount.
+    pendingSession ??= api.get("/api/auth/get-me")
+        .then(response => response.data.user)
+        .finally(() => { pendingSession = undefined })
+    return pendingSession
 }
-

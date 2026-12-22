@@ -1,8 +1,6 @@
 const { GoogleGenAI } = require("@google/genai");
 const { z } = require("zod");
 const { zodToJsonSchema } = require("zod-to-json-schema");
-const puppeteer = require("puppeteer-core");
-const chromium = require("@sparticuz/chromium");
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_GENAI_API_KEY
@@ -157,6 +155,8 @@ Rules:
 }
 
 async function generatePdfFromHtml(htmlContent) {
+    const puppeteer = require("puppeteer-core");
+    const chromium = require("@sparticuz/chromium");
 
     const browser = await puppeteer.launch({
         args: chromium.args,
