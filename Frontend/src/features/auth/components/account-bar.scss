@@ -1,0 +1,61 @@
+:root {
+    --account-bar-height: 4rem;
+}
+
+.account-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--account-bar-height);
+    padding: 0.5rem max(1rem, (100% - 1280px) / 2);
+    color: #e6edf3;
+    background: #0d1117;
+    border-bottom: 1px solid #2a3348;
+    position: relative;
+
+    &__brand {
+        margin-right: auto;
+        font-size: 1.1rem;
+        color: inherit;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        span { color: #ff528d; }
+    }
+
+    &__user {
+        color: #aab6c6;
+        font-size: 0.875rem;
+        max-width: 16rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        @media (max-width: 480px) { display: none; }
+    }
+
+    button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.65rem 0.9rem;
+        color: inherit;
+        background: #161b22;
+        border: 1px solid #394459;
+        border-radius: 0.6rem;
+        font: 600 0.875rem system-ui, sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+        &:hover, &:focus-visible { border-color: #ff528d; }
+        &:disabled { opacity: 0.7; cursor: wait; }
+    }
+
+    [role="alert"] {
+        position: absolute;
+        top: 100%;
+        right: 1rem;
+        background: #161b22;
+        padding: 0.5rem;
+        color: #ffa1ac;
+        font-size: 0.875rem;
+    }
+}

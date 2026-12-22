@@ -21,7 +21,7 @@ $severity-low: #3fb950;
 // ── Page Shell ────────────────────────────────────────────────────────────────
 .interview-page {
     width: 100%;
-    min-height: 100vh;
+    min-height: calc(100vh - var(--account-bar-height));
     background-color: $bg-page;
     color: $text-primary;
     font-family: $font-stack;
@@ -141,7 +141,7 @@ $severity-low: #3fb950;
     padding: 1.75rem 2rem;
     overflow-y: auto;
     min-height: initial;
-    max-height: calc(100vh - 3rem);
+    max-height: calc(100vh - var(--account-bar-height) - 3rem);
     padding-bottom: 5rem;
     align-items: flex-start;
 
