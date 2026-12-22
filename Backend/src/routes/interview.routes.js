@@ -13,6 +13,12 @@ const interviewRouter = express.Router()
  * @access private
  */
 interviewRouter.post("/", authMiddleware.authUser, upload.single("resume"), interviewController.generateInterViewReportController)
+interviewRouter.use((error, req, res, next) => {
+    if (error.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ message: "Upload a resume no larger than 5 MB." })
+    }
+    next(error)
+})
 
 /**
  * @route GET /api/interview/report/:interviewId
@@ -31,7 +37,7 @@ interviewRouter.get("/", authMiddleware.authUser, interviewController.getAllInte
 
 
 /**
- * @route GET /api/interview/resume/pdf
+ * @route POST /api/interview/resume/pdf/:interviewReportId
  * @description generate resume pdf on the basis of user self description, resume content and job description.
  * @access private
  */

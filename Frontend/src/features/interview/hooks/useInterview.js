@@ -24,6 +24,7 @@ export function useRecentReports(user) {
 export function useInterview(interviewId) {
     const [result, setResult] = useState(null)
     const [downloading, setDownloading] = useState(false)
+    const [downloadError, setDownloadError] = useState("")
 
     useEffect(() => {
         const controller = new AbortController()
@@ -36,23 +37,36 @@ export function useInterview(interviewId) {
         return () => controller.abort()
     }, [interviewId])
 
-    async function getResumePdf() {
+    async function getResumePdf(header) {
         setDownloading(true)
+        setDownloadError("")
         try {
-            const response = await generateResumePdf({ interviewReportId: interviewId })
-            const url = window.URL.createObjectURL(new Blob([response], { type: "application/pdf" }))
+            const pdf = await generateResumePdf({ interviewReportId: interviewId, header })
+            if (await pdf.slice(0, 5).text() !== "%PDF-") throw new Error("Invalid PDF")
+            const url = window.URL.createObjectURL(pdf)
             const link = document.createElement("a")
             link.href = url
-            link.download = `resume_${interviewId}.pdf`
+            const role = (result.report.title || "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 80)
+            link.download = `Resume-${role || interviewId}.pdf`
+            document.body.appendChild(link)
             link.click()
-            window.URL.revokeObjectURL(url)
+            link.remove()
+            window.setTimeout(() => window.URL.revokeObjectURL(url), 30000)
         } catch (error) {
-            console.error(error)
+            const response = error.response
+            let message = "Download failed. Please try again."
+            if (response?.status === 401) {
+                message = "Your session expired. Please sign in again."
+            } else if (response?.data?.type?.includes("application/json")) {
+                const data = await response.data.text().then(JSON.parse).catch(() => null)
+                if (data?.message) message = data.message
+            }
+            setDownloadError(message)
         } finally {
             setDownloading(false)
         }
     }
 
     const current = result?.interviewId === interviewId ? result : null
-    return { report: current?.report, error: current?.error, downloading, getResumePdf }
+    return { report: current?.report, error: current?.error, downloading, downloadError, getResumePdf }
 }

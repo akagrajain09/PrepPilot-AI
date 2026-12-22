@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/interview/:interviewId", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/register", "destination": "/index.html" }
+  ]
+}

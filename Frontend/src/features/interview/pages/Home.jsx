@@ -25,8 +25,8 @@ const Home = () => {
             const resumeFile = resumeInputRef.current.files[0]
             const { interviewReport } = await generateInterviewReport({ jobDescription, selfDescription, resumeFile })
             navigate(`/interview/${interviewReport._id}`)
-        } catch {
-            setError("Could not generate your plan. Please try again.")
+        } catch (err) {
+            setError(err.response?.data?.message || "Could not generate your plan. Please try again.")
         } finally {
             setGenerating(false)
         }
@@ -102,7 +102,7 @@ const Home = () => {
                                 id='selfDescription'
                                 name='selfDescription'
                                 className='panel__textarea panel__textarea--short'
-                                placeholder="Briefly describe your experience, key skills, and years of experience if you don't have a resume handy..."
+                                placeholder="Add your name, contact details, skills, projects and experience for your tailored resume."
                             />
                         </div>
 

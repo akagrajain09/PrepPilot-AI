@@ -14,7 +14,7 @@ export const generateInterviewReport = async ({ jobDescription, selfDescription,
     const formData = new FormData()
     formData.append("jobDescription", jobDescription)
     formData.append("selfDescription", selfDescription)
-    formData.append("resume", resumeFile)
+    if (resumeFile) formData.append("resume", resumeFile)
 
     const response = await api.post("/api/interview/", formData, {
         headers: {
@@ -50,9 +50,10 @@ export const getAllInterviewReports = async (signal) => {
 /**
  * @description Service to generate resume pdf based on user self description, resume content and job description.
  */
-export const generateResumePdf = async ({ interviewReportId }) => {
-    const response = await api.post(`/api/interview/resume/pdf/${interviewReportId}`, null, {
-        responseType: "blob"
+export const generateResumePdf = async ({ interviewReportId, header }) => {
+    const response = await api.post(`/api/interview/resume/pdf/${interviewReportId}`, header, {
+        responseType: "blob",
+        timeout: 60000
     })
 
     return response.data
